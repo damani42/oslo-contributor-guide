@@ -10,6 +10,8 @@ This independent community resource brings the contribution journey into one pla
 
 **Last technical review:** 27 October 2026
 
+**Release workflow reviewed:** 27 November 2026. This later review covers the release section only.
+
 ## Who this guide is for
 
 The guide is intended for people with basic Python knowledge who are new to Oslo, OpenStack development, or Gerrit. It introduces the tools and explains how they fit together before walking through a first contribution.
@@ -21,6 +23,7 @@ The guide is intended for people with basic Python knowledge who are new to Oslo
 - Explanations of Launchpad, Gerrit, git-review, Zuul, tox, and stestr.
 - Development and testing examples based on `oslo.utils`.
 - Guidance on the DCO, commit messages, patch sets, compatibility, and release notes.
+- Package release requests, stable backports, versioning, and publication through `openstack/releases`.
 - Troubleshooting advice and a suggested first-week learning path.
 
 ## Start here
@@ -31,6 +34,7 @@ The guide is intended for people with basic Python knowledge who are new to Oslo
 | Choose a first task | [Choose a manageable first contribution](guide.md#choose-a-manageable-first-contribution) |
 | Prepare your machine | [Prepare a local development environment](guide.md#prepare-a-local-development-environment) |
 | Submit a change | [Submit your first Gerrit change](guide.md#submit-your-first-gerrit-change) |
+| Request a package release | [Request a package release](guide.md#request-a-package-release) |
 | Explore the projects | [Complete Oslo project inventory](guide.md#complete-oslo-project-inventory) |
 
 ## Relationship with upstream documentation

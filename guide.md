@@ -6,6 +6,8 @@ A beginner's guide to Oslo, its projects, and the OpenStack contribution workflo
 
 **Last reviewed:** 27 October 2026. The project inventory and repository examples reflect the sources checked on that date.
 
+**Release workflow reviewed:** 27 November 2026. This later review covers the release section only.
+
 You can make a useful contribution to Oslo without understanding the whole of OpenStack. Start with one library, learn how to run its tests, and work on a small, clearly defined improvement.
 
 This guide explains what Oslo does, how Launchpad and Gerrit fit together, and how to prepare your first contribution. A complete inventory of projects owned by the Oslo team appears near the end.
@@ -22,6 +24,7 @@ This guide explains what Oslo does, how Launchpad and Gerrit fit together, and h
 - [Submit your first Gerrit change](#submit-your-first-gerrit-change)
 - [Respond to reviews and CI results](#respond-to-reviews-and-ci-results)
 - [Write changes that work for shared libraries](#write-changes-that-work-for-shared-libraries)
+- [Request a package release](#request-a-package-release)
 - [Common beginner problems](#common-beginner-problems)
 - [Find help and participate](#find-help-and-participate)
 - [Complete Oslo project inventory](#complete-oslo-project-inventory)
@@ -490,6 +493,89 @@ reno new describe-the-change
 
 Edit the generated YAML under `releasenotes/notes/`, keep the relevant sections, and commit the fragment with the change. See [Reno usage](https://docs.openstack.org/reno/latest/user/usage.html#creating-new-release-notes).
 
+## Request a package release
+
+A merged fix and a published package are separate outcomes. Coordinate with the Oslo release liaisons when a change needs to reach users through a release. Oslo libraries such as `oslo.cache` use the `cycle-with-intermediary` model, which permits releases during the development cycle. Check the deliverable's own release model first. See the [release models](https://releases.openstack.org/reference/release_models.html).
+
+### Choose the source branch and release series
+
+The library repository contains the code. A separate Gerrit change in **`openstack/releases`, targeting its `master` branch**, requests publication. This also applies to stable releases: the YAML file identifies the series and source commit.
+
+The following `oslo.cache` mapping was checked on **27 November 2026**. Use the [release series index](https://releases.openstack.org/) and current deliverable files when preparing a later request.
+
+| Source branch in `openstack/oslo.cache` | File in `openstack/releases` |
+| --- | --- |
+| `master` for Indri / 2027.1 | `deliverables/indri/oslo.cache.yaml` |
+| `stable/2026.2` for Hibiscus | `deliverables/hibiscus/oslo.cache.yaml` |
+| `stable/2026.1` for Gazpacho | `deliverables/gazpacho/oslo.cache.yaml` |
+| `stable/2025.2` for Flamingo | `deliverables/flamingo/oslo.cache.yaml` |
+| `unmaintained/*` | No new package releases are allowed. |
+| End of life (EOL) | The source branch is closed and removed. |
+
+For a stable fix, normally merge on `master` first, then backport through the affected maintained branches from newest to oldest. Each backport needs review. Use `git cherry-pick -x` and preserve the original `Change-Id`. Publish the newer branches before older ones. A development release does not release its stable backports. See the [stable-branch policy](https://docs.openstack.org/project-team-guide/stable-branches.html#proposing-fixes) and [release ordering](https://docs.openstack.org/project-team-guide/stable-branches.html#releases).
+
+The source commit must already be merged into the intended branch. A `Depends-On` footer cannot substitute for that merge. See the [release-request rules](https://releases.openstack.org/reference/using.html#requesting-a-release).
+
+### Choose a version for all included changes
+
+Review everything since the previous tag, rather than only the fix that prompted the request.
+
+| Changes being released | Normal version change |
+| --- | --- |
+| Bug fixes only | Increase the patch number: `4.4.0` to `4.4.1`. |
+| A feature, new dependency, or higher minimum dependency | Increase at least the minor number: `4.4.0` to `4.5.0`. |
+| An incompatible change | Increase the major number. |
+
+The first release of a new cycle also increases at least the minor number, leaving room for stable updates to the previous cycle. Append a new entry; preserve existing releases and use a new version. See the [version-review guidance](https://releases.openstack.org/reference/reviewer_guide.html#all-branches-with-version-numbers).
+
+### Generate and check the request
+
+Use the tools environment prepared earlier. Check the Python requirements of both `openstack/releases` and the library being built. Start in the parent workspace directory, alongside your library checkout:
+
+```bash
+git clone https://opendev.org/openstack/releases
+cd releases
+git review -s
+git switch -c release-oslo-cache-bugfix origin/master
+```
+
+Set `release_series` to the chosen codename. This example uses Indri; a request from `stable/2026.2` would use `hibiscus`:
+
+```bash
+release_series=indri
+tox -e venv -- new-release "$release_series" oslo.cache bugfix
+git diff -- "deliverables/$release_series/oslo.cache.yaml"
+git diff --check
+tox -e validate -- "deliverables/$release_series/oslo.cache.yaml"
+tox -e list-changes -- "deliverables/$release_series/oslo.cache.yaml"
+```
+
+`new-release` calculates the next version and selects a source commit. **For a stable release, verify that the expected stable branch exists:** the tool can fall back to `master` if it does not. Inspect the generated SHA and the report's branch membership, included commits, and relationship to branch HEAD before submitting. Successful generation alone does not establish that the right branch was selected. See the [command documentation](https://releases.openstack.org/reference/using.html#using-new-release-command), [implementation](https://github.com/openstack/releases/blob/master/openstack_releases/cmds/new_release.py), and [changes report](https://releases.openstack.org/reference/reviewer_guide.html#the-list-changes-report).
+
+Replace `X.Y.Z` below with the generated version:
+
+```bash
+git add "deliverables/$release_series/oslo.cache.yaml"
+git diff --cached
+git commit -s -m "Release oslo.cache X.Y.Z"
+git review master
+```
+
+The Gerrit proposal is a release request, not a published package. If you are neither the PTL nor a release liaison, obtain their `+1`. The Release Management team reviews the request, with stable-maintenance review where applicable. After merge, automation creates the tag, builds and publishes the package, and proposes a Python upper-constraints update when applicable. See [approval and publication](https://releases.openstack.org/reference/reviewer_guide.html#approval-policies).
+
+### Worked example: oslo.cache 4.4.1
+
+On 27 November 2026, [release request 1017813](https://review.opendev.org/c/openstack/releases/+/1017813) proposed `4.4.1` for Indri. It selected the already-merged [fix 1015543](https://review.opendev.org/c/openstack/oslo.cache/+/1015543), the only change after `4.4.0`:
+
+```yaml
+  - version: 4.4.1
+    projects:
+      - repo: openstack/oslo.cache
+        hash: 7b3a93539f4ca121301fb7d067eb143109b174e2
+```
+
+This is a historical example. Choose the current series, next version, and intended branch's merged commit for a new request.
+
 ## Common beginner problems
 
 | Problem | What to check |
@@ -517,7 +603,7 @@ These channels are listed in the [Oslo contributor guide](https://specs.openstac
 
 When asking for help, include the command you ran, the relevant error, your Python version, and a link to the bug or review when available.
 
-Once a change merges, ask the maintainers whether it also needs a release or a backport. Merging into the development branch and publishing a package release are separate steps.
+Once a change merges, ask the maintainers whether it also needs a release or a backport. See [Request a package release](#request-a-package-release) for the branch selection, checks, and publication process.
 
 ## Complete Oslo project inventory
 
@@ -614,5 +700,11 @@ Use these primary references when updating this guide:
 - [OpenStack DCO transition](https://governance.openstack.org/tc/resolutions/20250520-replace-the-cla-with-dco-for-all-contributions.html).
 - [oslo.utils development configuration](https://github.com/openstack/oslo.utils/blob/master/pyproject.toml).
 - [oslo.utils test configuration](https://github.com/openstack/oslo.utils/blob/master/tox.ini).
+- [OpenStack release requests and tools](https://releases.openstack.org/reference/using.html).
+- [Release review and publication](https://releases.openstack.org/reference/reviewer_guide.html).
+- [Stable-branch and backport policy](https://docs.openstack.org/project-team-guide/stable-branches.html).
+- [OpenStack release models](https://releases.openstack.org/reference/release_models.html).
 
 The `/latest/` documentation URLs and development-branch source links evolve. When revising this guide, check the project inventory, authentication workflow, contribution policies, Python requirements, and test commands, then update the review date.
+
+For the release section, also check the source branches, series codenames, version history, and release tools. Keep dated worked examples separate from instructions for a new request.
